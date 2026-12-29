@@ -433,9 +433,54 @@
           </div>
         `;
       } else {
+        const fontScales = {
+          compact: { label: 'Compacto', px: '14.5px' },
+          comfortable: { label: 'Confortável', px: '16px' },
+          large: { label: 'Grande', px: '18px' }
+        };
+        const currentScale = state.app_settings?.font_scale || 'comfortable';
         root.innerHTML = `
-          <section class="bg-white rounded-3xl border border-slate-200 p-5 space-y-2">
-            <h2 class="text-[18px] font-bold">Sincronização</h2>
+          <section class="bg-white rounded-3xl border border-slate-200 p-5 space-y-3 shadow-sm">
+            <h2 class="text-[18px] font-bold text-slate-900">Tamanho da Fonte</h2>
+            <div class="grid grid-cols-3 gap-2">
+              ${Object.entries(fontScales).map(([k, v]) => `
+                <button type="button" onclick="state.app_settings.font_scale='${k}'; document.documentElement.style.fontSize='${v.px}'; saveState(); render();"
+                  class="tap-scale min-h-[48px] rounded-2xl border font-bold text-[14px] ${currentScale === k ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 text-slate-700 border-slate-200'}">
+                  ${v.label}
+                </button>
+              `).join('')}
+            </div>
+          </section>
+
+          <section class="bg-white rounded-3xl border border-slate-200 p-5 space-y-3 shadow-sm">
+            <h2 class="text-[18px] font-bold text-slate-900">Contas Cadastradas</h2>
+            <div class="space-y-2">
+              ${state.accounts.filter(a => !a.archived).map(a => `
+                <div class="rounded-2xl border border-slate-200 p-3.5 flex items-center justify-between">
+                  <span class="text-[15px] font-bold text-slate-900">${escapeHtml(a.name)}</span>
+                  <span class="text-[14px] font-bold text-slate-600 tabular-nums">${formatCentsBrl(computeAccountBalanceCents(a.id))}</span>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+
+          <section class="bg-white rounded-3xl border border-slate-200 p-5 space-y-3 shadow-sm">
+            <h2 class="text-[18px] font-bold text-slate-900">Cartões de Crédito</h2>
+            <div class="space-y-2">
+              ${state.credit_cards.filter(c => !c.archived).map(c => `
+                <div class="rounded-2xl border border-slate-200 p-3.5 flex items-center justify-between">
+                  <div>
+                    <div class="text-[15px] font-bold text-slate-900">${escapeHtml(c.name)}</div>
+                    <div class="text-[12.5px] text-slate-500">Fecha dia ${c.closing_day} • Vence dia ${c.due_day}</div>
+                  </div>
+                  <span class="text-[14px] font-bold text-indigo-700 tabular-nums">${formatCentsBrl(c.limit_cents)}</span>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+
+          <section class="bg-white rounded-3xl border border-slate-200 p-5 space-y-2.5 shadow-sm">
+            <h2 class="text-[18px] font-bold text-slate-900">Sincronização</h2>
             <p class="text-[14px] text-slate-600">Conectado ao Google Sheets.</p>
             <button type="button" onclick="syncFromSheets(true)" class="tap-scale w-full min-h-[48px] rounded-2xl bg-slate-900 text-white font-bold">Sincronizar agora</button>
           </section>
@@ -501,6 +546,11 @@
           <select onchange="modalDraft.category_id=this.value" class="min-h-[48px] px-3 rounded-2xl border border-slate-200 bg-white">
             ${cats.map(c => `<option value="${c.id}" ${d.category_id === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
           </select>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          ${['Douglas', 'Júlia', 'Casal'].map(r => `
+            <button type="button" onclick="modalDraft.responsible='${r}'; renderTxModal();" class="tap-scale min-h-[46px] rounded-2xl border font-bold text-[14px] ${d.responsible === r ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'}">${r}</button>
+          `).join('')}
         </div>
       `;
       openModal('Novo Lançamento', body, `<button type="button" onclick="saveTxModal()" class="tap-scale w-full min-h-[52px] rounded-2xl bg-emerald-600 text-white font-bold text-[16px]">Salvar</button>`);
