@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#059669" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Finanças" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>Finanças do Casal</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] },
+          colors: { surface: '#F3F5F7' }
+        }
+      }
+    };
+  </script>
+
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+
+  <style>
+    :root {
+      font-size: 16px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    html, body {
+      background-color: #F3F5F7;
+      color: #0F172A;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: contain;
+    }
+    input, select, textarea { font-size: 16px !important; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .main-padding { padding-top: calc(68px + var(--safe-top)); padding-bottom: calc(108px + var(--safe-bottom)); }
+    .header-safe { padding-top: var(--safe-top); min-height: calc(60px + var(--safe-top)); }
+    .bottom-nav-safe { padding-bottom: var(--safe-bottom); min-height: calc(70px + var(--safe-bottom)); }
+    .fab-safe { bottom: calc(86px + var(--safe-bottom)); }
+    .toast-safe { bottom: calc(156px + var(--safe-bottom)); }
+    .tap-scale:active { transform: scale(0.97); }
+    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    .animate-slide-up { animation: slideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+  </style>
+</head>
+<body class="bg-surface text-slate-900 antialiased">
+
+  <header class="header-safe fixed top-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 flex items-center justify-center px-3">
+    <div class="w-full max-w-3xl flex items-center justify-between gap-2 h-[60px]">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="font-extrabold text-[17px] tracking-tight text-slate-900 truncate">Finanças</span>
+        <div class="flex items-center bg-slate-100 rounded-2xl p-0.5 border border-slate-200">
+          <button type="button" onclick="shiftMonth(-1)" aria-label="Mês anterior" class="tap-scale w-10 h-10 rounded-xl flex items-center justify-center text-slate-700 hover:bg-white">
+            <i data-lucide="chevron-left" class="w-5 h-5"></i>
+          </button>
+          <span id="header-month-label" class="px-1.5 text-[14px] font-bold text-slate-900 whitespace-nowrap tabular-nums min-w-[76px] text-center">Dez/2026</span>
+          <button type="button" onclick="shiftMonth(1)" aria-label="Próximo mês" class="tap-scale w-10 h-10 rounded-xl flex items-center justify-center text-slate-700 hover:bg-white">
+            <i data-lucide="chevron-right" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <button type="button" onclick="syncFromSheets(true)" id="status-badge"
+        class="tap-scale h-10 px-3 rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-[12.5px] font-bold whitespace-nowrap shrink-0">
+        Salvo
+      </button>
+    </div>
+  </header>
+
+  <main id="app-content" class="main-padding w-full max-w-3xl mx-auto px-3.5 sm:px-5 space-y-4"></main>
+
+  <button type="button" onclick="openTxModal('expense')" aria-label="Novo lançamento"
+    class="fab-safe tap-scale fixed right-4 z-40 w-14 h-14 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-600/35 flex items-center justify-center transition">
+    <i data-lucide="plus" class="w-7 h-7 stroke-[2.5]"></i>
+  </button>
+
+  <nav class="bottom-nav-safe fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 flex justify-center">
+    <div class="w-full max-w-3xl grid grid-cols-5 h-[70px]">
+      <button type="button" onclick="setTab('home')" data-nav="home" class="nav-btn tap-scale flex flex-col items-center justify-center gap-1 text-emerald-600 font-semibold">
+        <i data-lucide="layout-dashboard" class="w-6 h-6"></i>
+        <span class="text-[12.5px] leading-none">Resumo</span>
+      </button>
+      <button type="button" onclick="setTab('ledger')" data-nav="ledger" class="nav-btn tap-scale flex flex-col items-center justify-center gap-1 text-slate-500 font-medium">
+        <i data-lucide="list-ordered" class="w-6 h-6"></i>
+        <span class="text-[12.5px] leading-none">Extrato</span>
+      </button>
+      <button type="button" onclick="setTab('cards')" data-nav="cards" class="nav-btn tap-scale flex flex-col items-center justify-center gap-1 text-slate-500 font-medium">
+        <i data-lucide="credit-card" class="w-6 h-6"></i>
+        <span class="text-[12.5px] leading-none">Cartões</span>
+      </button>
+      <button type="button" onclick="setTab('lessons')" data-nav="lessons" class="nav-btn tap-scale flex flex-col items-center justify-center gap-1 text-slate-500 font-medium">
+        <i data-lucide="graduation-cap" class="w-6 h-6"></i>
+        <span class="text-[12.5px] leading-none">Aulas</span>
+      </button>
+      <button type="button" onclick="setTab('settings')" data-nav="settings" class="nav-btn tap-scale flex flex-col items-center justify-center gap-1 text-slate-500 font-medium">
+        <i data-lucide="settings" class="w-6 h-6"></i>
+        <span class="text-[12.5px] leading-none">Config.</span>
+      </button>
+    </div>
+  </nav>
+
+  <div id="toast-container" class="toast-safe fixed left-3.5 right-3.5 z-50 flex flex-col items-center gap-2 pointer-events-none"></div>
+
+  <div id="modal-root" class="fixed inset-0 z-50 hidden">
+    <div onclick="closeModal()" class="absolute inset-0 bg-slate-900/50 backdrop-blur-[2px]"></div>
+    <div class="relative z-10 flex items-end sm:items-center justify-center h-full pointer-events-none">
+      <div class="pointer-events-auto animate-slide-up w-full sm:max-w-xl max-h-[92dvh] bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+        <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between shrink-0">
+          <h2 id="modal-title" class="text-[19px] font-bold text-slate-900">Novo Lançamento</h2>
+          <button type="button" onclick="closeModal()" aria-label="Fechar" class="tap-scale w-11 h-11 rounded-2xl bg-slate-100 text-slate-600 flex items-center justify-center">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+        <div id="modal-body" class="flex-1 overflow-y-auto px-5 py-4 space-y-4"></div>
+        <div id="modal-footer" class="px-5 pt-3 pb-[calc(14px+var(--safe-bottom))] border-t border-slate-100 bg-white shrink-0"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY_V4 = 'financas_casal_mvp_v4';
+    const SHEETS_API_URL = 'https://script.google.com/macros/s/AKfycbxfMOALx53PL6KESlKZ-gxyjYSEaR0pZaXIWmCX_a2t1QdCEgXgEGNc83B8Fzq_i3FM/exec';
+    const MONTH_NAMES_SHORT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+    let syncStatus = 'saved';
+
+    function genId(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+    function parseBrlToCents(raw) {
+      if (typeof raw === 'number') return Math.round(raw * 100);
+      if (!raw) return 0;
+      const cleaned = String(raw).replace(/[^\d,.-]/g, '').trim();
+      if (!cleaned) return 0;
+      const normalized = (cleaned.includes(',') && cleaned.includes('.'))
+        ? cleaned.replace(/\./g, '').replace(',', '.')
+        : cleaned.replace(',', '.');
+      const num = parseFloat(normalized);
+      return Number.isFinite(num) ? Math.round(num * 100) : 0;
+    }
+    function formatCentsBrl(cents) {
+      const val = (cents || 0) / 100;
+      const formatted = Math.abs(val).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return `${cents < 0 ? '-' : ''}R$ ${formatted}`;
+    }
+    function addMonthsToYm(ym, delta) {
+      const [y, m] = ym.split('-').map(Number);
+      const total = y * 12 + (m - 1) + delta;
+      return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
+    }
+    function formatYmLabel(ym) {
+      if (!ym || !ym.includes('-')) return ym;
+      const [y, m] = ym.split('-').map(Number);
+      return `${MONTH_NAMES_SHORT[m - 1]}/${y}`;
+    }
+    function formatDateBr(isoDate) {
+      if (!isoDate) return '';
+      const [y, m, d] = isoDate.slice(0, 10).split('-');
+      return `${d}/${m}/${y}`;
+    }
+    function todayIso() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function buildDefaultSeed() {
+      const now = new Date().toISOString();
+      return {
+        version: 4,
+        accounts: [
+          { id: 'acc_douglas', name: 'Conta Principal (Douglas)', type: 'checking', initial_balance_cents: 0, archived: false },
+          { id: 'acc_julia', name: 'Conta Júlia', type: 'checking', initial_balance_cents: 0, archived: false }
+        ],
+        credit_cards: [
+          { id: 'card_santander', name: 'Santander', closing_day: 10, due_day: 17, limit_cents: 500000, archived: false },
+          { id: 'card_bradesco', name: 'Bradesco', closing_day: 20, due_day: 27, limit_cents: 800000, archived: false }
+        ],
+        categories: [
+          { id: 'cat_sal_imp', name: 'IMP', kind: 'income' },
+          { id: 'cat_sal_ctpm', name: 'CTPM', kind: 'income' },
+          { id: 'cat_aulas', name: 'Aulas Particulares', kind: 'income' },
+          { id: 'cat_condominio', name: 'Condomínio', kind: 'expense' },
+          { id: 'cat_luz_lavras', name: 'Luz (Lavras)', kind: 'expense' },
+          { id: 'cat_internet', name: 'Internet', kind: 'expense' },
+          { id: 'cat_mercado', name: 'Supermercado', kind: 'expense' }
+        ],
+        students: [
+          { id: 'st_alice', name: 'Alice (1º Lourdes)', teacher: 'Douglas', default_rate_cents: 30000 },
+          { id: 'st_mariana', name: 'Mariana', teacher: 'Júlia', default_rate_cents: 37000 }
+        ],
+        transactions: [
+          { id: 'LAN-001', kind: 'income', date: '2026-12-05', invoice_month: '2026-12', competence_month: '2026-12', description: 'Salário Líquido Douglas (IMP)', amount_cents: 190000, payment_method: 'Pix', account_id: 'acc_douglas', responsible: 'Douglas', category_id: 'cat_sal_imp', settled: true, created_at: now, deleted_at: null },
+          { id: 'LAN-004', kind: 'income', date: '2026-12-05', invoice_month: '2026-12', competence_month: '2026-12', description: 'Salário Líquido Júlia (CTPM)', amount_cents: 334329, payment_method: 'Pix', account_id: 'acc_julia', responsible: 'Júlia', category_id: 'cat_sal_ctpm', settled: true, created_at: now, deleted_at: null },
+          { id: 'LAN-006', kind: 'expense', date: '2026-12-07', invoice_month: '2026-12', competence_month: '2026-12', description: 'Condomínio', amount_cents: 15885, payment_method: 'Boleto', account_id: 'acc_douglas', responsible: 'Casal', category_id: 'cat_condominio', settled: true, created_at: now, deleted_at: null }
+        ],
+        app_settings: { default_month: '2026-12' }
+      };
+    }
+
+    let state = null;
+    let ui = { tab: 'home', currentMonth: '2026-12', ledgerSearch: '' };
+    let modalDraft = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_V4);
+        if (raw) { state = JSON.parse(raw); return; }
+      } catch (e) {}
+      state = buildDefaultSeed();
+      saveState();
+    }
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY_V4, JSON.stringify(state)); } catch (e) {}
+    }
+    function setSyncStatus(next) {
+      syncStatus = next;
+      const el = document.getElementById('status-badge');
+      if (!el) return;
+      if (next === 'syncing') { el.textContent = 'Sincronizando'; el.className = 'tap-scale h-10 px-3 rounded-2xl border border-amber-200 bg-amber-50 text-amber-800 text-[12.5px] font-bold whitespace-nowrap shrink-0'; }
+      else if (next === 'local') { el.textContent = 'Cache local'; el.className = 'tap-scale h-10 px-3 rounded-2xl border border-slate-300 bg-slate-100 text-slate-700 text-[12.5px] font-bold whitespace-nowrap shrink-0'; }
+      else { el.textContent = 'Salvo'; el.className = 'tap-scale h-10 px-3 rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-[12.5px] font-bold whitespace-nowrap shrink-0'; }
+    }
+    function getLiveTransactions() { return (state?.transactions || []).filter(t => !t.deleted_at); }
+    function getStudentById(id) { return (state?.students || []).find(s => s.id === id); }
+
+    function computeAccountBalanceCents(accountId) {
+      const acc = state.accounts.find(a => a.id === accountId);
+      if (!acc) return 0;
+      let bal = acc.initial_balance_cents || 0;
+      for (const tx of getLiveTransactions()) {
+        if (tx.kind === 'income' && (!tx.is_lesson || tx.lesson_status === 'paid') && (tx.settled || tx.is_lesson) && tx.account_id === accountId) bal += tx.amount_cents;
+        else if (tx.kind === 'expense' && tx.payment_method !== 'Crédito' && tx.account_id === accountId) bal -= tx.amount_cents;
+        else if (tx.kind === 'card_payment' && tx.account_id === accountId) bal -= tx.amount_cents;
+      }
+      return bal;
+    }
+
+    function computeMonthTotals(ym) {
+      let incomeCents = 0, expenseCents = 0;
+      for (const tx of getLiveTransactions()) {
+        if (tx.kind === 'income' && tx.date.slice(0, 7) === ym && (!tx.is_lesson || tx.lesson_status === 'paid') && (tx.settled || tx.is_lesson)) incomeCents += tx.amount_cents;
+        else if (tx.kind === 'expense' && tx.payment_method !== 'Crédito' && tx.date.slice(0, 7) === ym) expenseCents += tx.amount_cents;
+      }
+      return { incomeCents, expenseCents, balanceCents: incomeCents - expenseCents };
+    }
+
+    function computeCardInvoice(cardId, ym) {
+      const txs = getLiveTransactions().filter(t => t.card_id === cardId && (t.invoice_month === ym || t.competence_month === ym));
+      let totalCharges = 0, totalPaid = 0;
+      for (const t of txs) {
+        if (t.kind === 'expense' && t.payment_method === 'Crédito') totalCharges += t.amount_cents;
+        else if (t.kind === 'card_payment') totalPaid += t.amount_cents;
+      }
+      return { openCents: Math.max(0, totalCharges - totalPaid) };
+    }
+
+    function mapTxToSheetPayload(tx) {
+      return {
+        ID: tx.id, Tipo: tx.kind === 'income' ? 'Receita' : 'Despesa', Data: tx.date,
+        Mes_Fatura: tx.invoice_month || tx.date.slice(0, 7), Mes_Competencia: tx.competence_month || tx.date.slice(0, 7),
+        Descricao: tx.description || '', Valor: Number(((tx.amount_cents || 0) / 100).toFixed(2)),
+        Metodo_Pagamento: tx.payment_method || 'Pix', Conta_ID: tx.account_id || '',
+        Cartao_ID: tx.card_id || '', Responsavel: tx.responsible || 'Casal', Categoria_ID: tx.category_id || '',
+        Eh_Aula: !!tx.is_lesson, Aluno_ID: tx.student_id || '', Professor: tx.teacher || '',
+        Status_Aula: tx.is_lesson ? (tx.lesson_status === 'paid' ? 'Paga' : 'Dada') : '',
+        Efetivado: !!tx.settled, Criado_Em: tx.created_at || new Date().toISOString()
+      };
+    }
+
+    async function postToSheets(body) {
+      if (!SHEETS_API_URL) return false;
+      setSyncStatus('syncing');
+      try {
+        const res = await fetch(SHEETS_API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+        const json = await res.json();
+        setSyncStatus(json && json.ok ? 'saved' : 'local');
+        return !!(json && json.ok);
+      } catch (e) { setSyncStatus('local'); return false; }
+    }
+
+    async function syncFromSheets(showFeedback = false) {
+      if (!SHEETS_API_URL || syncStatus === 'syncing') return;
+      setSyncStatus('syncing');
+      try {
+        const res = await fetch(SHEETS_API_URL);
+        const json = await res.json();
+        if (!json.ok || !json.data) throw new Error('inválido');
+        if (Array.isArray(json.data.Lancamentos) && json.data.Lancamentos.length) {
+          state.transactions = json.data.Lancamentos.map(row => ({
+            id: String(row.ID || genId('tx')),
+            kind: row.Tipo === 'Receita' ? 'income' : 'expense',
+            date: String(row.Data || todayIso()).slice(0, 10),
+            invoice_month: String(row.Mes_Fatura || row.Data || todayIso()).slice(0, 7),
+            competence_month: String(row.Mes_Competencia || row.Data || todayIso()).slice(0, 7),
+            description: String(row.Descricao || ''),
+            amount_cents: Math.round((Number(row.Valor) || 0) * 100),
+            payment_method: row.Metodo_Pagamento || 'Pix',
+            account_id: row.Conta_ID || 'acc_douglas',
+            card_id: row.Cartao_ID || undefined,
+            responsible: row.Responsavel || 'Casal',
+            category_id: row.Categoria_ID || undefined,
+            is_lesson: row.Eh_Aula === true || String(row.Eh_Aula).toUpperCase() === 'TRUE',
+            student_id: row.Aluno_ID || undefined,
+            teacher: row.Professor || undefined,
+            lesson_status: row.Status_Aula === 'Paga' ? 'paid' : 'given',
+            settled: row.Efetivado === true || String(row.Efetivado).toUpperCase() === 'TRUE',
+            created_at: row.Criado_Em || new Date().toISOString(),
+            deleted_at: null
+          }));
+        }
+        saveState();
+        setSyncStatus('saved');
+        render();
+        if (showFeedback) showToast('Atualizado da planilha!');
+      } catch (e) {
+        setSyncStatus('local');
+        if (showFeedback) showToast('Exibindo cache local.', 'warning');
+      }
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const colors = { success: 'bg-slate-900 text-white border-emerald-500', warning: 'bg-amber-600 text-white border-amber-400' };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto min-h-[48px] max-w-md w-full px-4 py-3 rounded-2xl border-l-4 shadow-xl flex items-center gap-3 text-[14.5px] font-semibold ${colors[type] || colors.success}`;
+      el.innerHTML = `<i data-lucide="check-circle-2" class="w-5 h-5 shrink-0"></i><span>${escapeHtml(msg)}</span>`;
+      container.appendChild(el);
+      lucide.createIcons({ nodes: [el] });
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 220); }, 2600);
+    }
+
+    function shiftMonth(delta) { ui.currentMonth = addMonthsToYm(ui.currentMonth, delta); render(); }
+    function setTab(tab) { ui.tab = tab; window.scrollTo({ top: 0, behavior: 'instant' }); render(); }
+
+    function render() {
+      document.getElementById('header-month-label').textContent = formatYmLabel(ui.currentMonth);
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.nav === ui.tab;
+        btn.className = `nav-btn tap-scale flex flex-col items-center justify-center gap-1 ${active ? 'text-emerald-600 font-bold' : 'text-slate-500 font-medium'}`;
+      });
+      const root = document.getElementById('app-content');
+      if (ui.tab === 'home') {
+        const { incomeCents, expenseCents, balanceCents } = computeMonthTotals(ui.currentMonth);
+        root.innerHTML = `
+          <section class="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <div class="text-[14px] font-semibold text-slate-500">Resumo • ${formatYmLabel(ui.currentMonth)}</div>
+            <div class="text-[32px] font-extrabold tabular-nums ${balanceCents >= 0 ? 'text-slate-900' : 'text-red-600'}">${formatCentsBrl(balanceCents)}</div>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="rounded-2xl bg-emerald-50 border border-emerald-100 p-3.5">
+                <div class="text-[13.5px] font-semibold text-emerald-800">Entradas</div>
+                <div class="text-[19px] font-extrabold text-emerald-700 tabular-nums mt-0.5">${formatCentsBrl(incomeCents)}</div>
+              </div>
+              <div class="rounded-2xl bg-red-50 border border-red-100 p-3.5">
+                <div class="text-[13.5px] font-semibold text-red-800">Saídas</div>
+                <div class="text-[19px] font-extrabold text-red-600 tabular-nums mt-0.5">${formatCentsBrl(expenseCents)}</div>
+              </div>
+            </div>
+          </section>
+          <section class="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-2.5">
+            <h2 class="text-[18px] font-bold text-slate-900">Contas</h2>
+            ${state.accounts.filter(a => !a.archived).map(a => `
+              <div class="rounded-2xl border border-slate-200 p-3.5 flex items-center justify-between">
+                <span class="text-[15px] font-bold text-slate-900">${escapeHtml(a.name)}</span>
+                <span class="text-[16px] font-extrabold tabular-nums">${formatCentsBrl(computeAccountBalanceCents(a.id))}</span>
+              </div>
+            `).join('')}
+          </section>
+        `;
+      } else if (ui.tab === 'ledger') {
+        const q = ui.ledgerSearch.trim().toLowerCase();
+        const list = getLiveTransactions().filter(t => (t.invoice_month || t.date.slice(0, 7)) === ui.currentMonth && (!q || t.description.toLowerCase().includes(q)));
+        root.innerHTML = `
+          <div class="space-y-3">
+            <input type="text" value="${escapeHtml(ui.ledgerSearch)}" oninput="ui.ledgerSearch=this.value; render();" placeholder="Buscar lançamento..." class="w-full min-h-[48px] px-4 rounded-2xl bg-white border border-slate-200" />
+            ${list.map(t => `
+              <article class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between gap-3">
+                <div>
+                  <div class="text-[15.5px] font-bold text-slate-900">${escapeHtml(t.description)}</div>
+                  <div class="text-[13px] text-slate-500">${formatDateBr(t.date)} • ${escapeHtml(t.responsible || 'Casal')}</div>
+                </div>
+                <div class="flex items-center gap-3">
+                  <span class="text-[16px] font-extrabold tabular-nums ${t.kind === 'income' ? 'text-emerald-700' : 'text-red-600'}">${t.kind === 'income' ? '+' : '-'}${formatCentsBrl(t.amount_cents)}</span>
+                  <button type="button" onclick="deleteTransaction('${t.id}')" class="tap-scale min-h-[42px] px-3 rounded-xl bg-red-50 text-red-600 text-[13px] font-bold">Excluir</button>
+                </div>
+              </article>
+            `).join('')}
+          </div>
+        `;
+      } else if (ui.tab === 'cards') {
+        root.innerHTML = state.credit_cards.filter(c => !c.archived).map(c => {
+          const inv = computeCardInvoice(c.id, ui.currentMonth);
+          return `
+            <section class="bg-white rounded-3xl border border-slate-200 p-5 space-y-3 shadow-sm">
+              <div class="flex items-center justify-between">
+                <h2 class="text-[18px] font-bold">${escapeHtml(c.name)}</h2>
+                <span class="text-[20px] font-extrabold text-indigo-700 tabular-nums">${formatCentsBrl(inv.openCents)}</span>
+              </div>
+              <div class="text-[13.5px] text-slate-500">Fecha dia ${c.closing_day} • Vence dia ${c.due_day}</div>
+            </section>
+          `;
+        }).join('');
+      } else if (ui.tab === 'lessons') {
+        const lessons = getLiveTransactions().filter(t => t.is_lesson);
+        root.innerHTML = `
+          <div class="space-y-3">
+            <button type="button" onclick="openTxModal('lesson')" class="tap-scale w-full min-h-[50px] rounded-2xl bg-emerald-600 text-white font-bold text-[15.5px]">+ Registrar Aula</button>
+            ${lessons.map(l => `
+              <article class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between gap-3">
+                <div>
+                  <div class="text-[15.5px] font-bold">${escapeHtml(l.description)}</div>
+                  <div class="text-[13px] text-slate-500">${formatDateBr(l.date)} • ${l.lesson_status === 'paid' ? 'Paga' : 'A receber'}</div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-[16px] font-extrabold tabular-nums">${formatCentsBrl(l.amount_cents)}</span>
+                  ${l.lesson_status !== 'paid' ? `<button type="button" onclick="markLessonPaid('${l.id}')" class="tap-scale min-h-[42px] px-3 rounded-xl bg-emerald-600 text-white text-[13px] font-bold">Paga</button>` : ''}
+                </div>
+              </article>
+            `).join('')}
+          </div>
+        `;
+      } else {
+        root.innerHTML = `
+          <section class="bg-white rounded-3xl border border-slate-200 p-5 space-y-2">
+            <h2 class="text-[18px] font-bold">Sincronização</h2>
+            <p class="text-[14px] text-slate-600">Conectado ao Google Sheets.</p>
+            <button type="button" onclick="syncFromSheets(true)" class="tap-scale w-full min-h-[48px] rounded-2xl bg-slate-900 text-white font-bold">Sincronizar agora</button>
+          </section>
+        `;
+      }
+      lucide.createIcons();
+    }
+
+    function deleteTransaction(id) {
+      const tx = state.transactions.find(t => t.id === id);
+      if (!tx) return;
+      tx.deleted_at = new Date().toISOString();
+      saveState();
+      postToSheets({ action: 'delete_transaction', id });
+      showToast('Lançamento excluído.');
+      render();
+    }
+
+    function markLessonPaid(id) {
+      const tx = state.transactions.find(t => t.id === id);
+      if (!tx) return;
+      tx.lesson_status = 'paid';
+      tx.settled = true;
+      saveState();
+      postToSheets({ action: 'mark_lesson_paid', id });
+      showToast('Aula marcada como paga!');
+      render();
+    }
+
+    function openModal(title, body, footer) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = body;
+      document.getElementById('modal-footer').innerHTML = footer;
+      document.getElementById('modal-root').classList.remove('hidden');
+      lucide.createIcons();
+    }
+    function closeModal() { document.getElementById('modal-root').classList.add('hidden'); modalDraft = null; }
+
+    function openTxModal(mode = 'expense') {
+      modalDraft = { mode, amount: '', description: '', date: `${ui.currentMonth}-15`, payment_method: 'Pix', responsible: 'Casal', account_id: 'acc_douglas', category_id: mode === 'income' ? 'cat_sal_imp' : 'cat_mercado', student_id: state.students[0]?.id || '', lesson_status: 'given' };
+      renderTxModal();
+    }
+
+    function renderTxModal() {
+      const d = modalDraft;
+      const cats = state.categories.filter(c => c.kind === (d.mode === 'income' ? 'income' : 'expense'));
+      const body = `
+        <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-2xl">
+          ${[['expense', 'Despesa'], ['income', 'Receita'], ['lesson', 'Aula']].map(([id, label]) => `
+            <button type="button" onclick="modalDraft.mode='${id}'; renderTxModal();" class="tap-scale min-h-[46px] rounded-xl font-bold text-[14px] ${d.mode === id ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-600'}">${label}</button>
+          `).join('')}
+        </div>
+        <input type="text" inputmode="decimal" value="${escapeHtml(d.amount)}" oninput="modalDraft.amount=this.value" placeholder="0,00" class="w-full min-h-[54px] px-4 rounded-2xl border-2 border-slate-200 text-[24px] font-extrabold tabular-nums" />
+        ${d.mode === 'lesson' ? `
+          <select onchange="modalDraft.student_id=this.value" class="w-full min-h-[48px] px-3 rounded-2xl border border-slate-200 bg-white">
+            ${state.students.map(s => `<option value="${s.id}" ${d.student_id === s.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+          </select>
+        ` : `
+          <input type="text" value="${escapeHtml(d.description)}" oninput="modalDraft.description=this.value" placeholder="Descrição" class="w-full min-h-[48px] px-4 rounded-2xl border border-slate-200" />
+        `}
+        <div class="grid grid-cols-2 gap-3">
+          <input type="date" value="${d.date}" onchange="modalDraft.date=this.value" class="min-h-[48px] px-3 rounded-2xl border border-slate-200 bg-white" />
+          <select onchange="modalDraft.category_id=this.value" class="min-h-[48px] px-3 rounded-2xl border border-slate-200 bg-white">
+            ${cats.map(c => `<option value="${c.id}" ${d.category_id === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+          </select>
+        </div>
+      `;
+      openModal('Novo Lançamento', body, `<button type="button" onclick="saveTxModal()" class="tap-scale w-full min-h-[52px] rounded-2xl bg-emerald-600 text-white font-bold text-[16px]">Salvar</button>`);
+    }
+
+    function saveTxModal() {
+      const d = modalDraft;
+      const cents = parseBrlToCents(d.amount);
+      if (cents <= 0) { showToast('Informe um valor maior que zero.', 'warning'); return; }
+      const st = getStudentById(d.student_id);
+      const tx = {
+        id: genId('tx'),
+        kind: d.mode === 'income' ? 'income' : d.mode === 'lesson' ? 'income' : 'expense',
+        date: d.date,
+        invoice_month: d.date.slice(0, 7),
+        competence_month: d.date.slice(0, 7),
+        description: d.mode === 'lesson' ? `Aula particular - ${st?.teacher || 'Douglas'} - ${st?.name || 'Aluno'}` : (d.description || 'Lançamento'),
+        amount_cents: cents,
+        payment_method: d.payment_method,
+        account_id: d.account_id,
+        responsible: d.responsible,
+        category_id: d.category_id,
+        is_lesson: d.mode === 'lesson',
+        student_id: d.mode === 'lesson' ? d.student_id : undefined,
+        teacher: d.mode === 'lesson' ? (st?.teacher || 'Douglas') : undefined,
+        lesson_status: d.mode === 'lesson' ? d.lesson_status : undefined,
+        settled: d.mode === 'lesson' ? d.lesson_status === 'paid' : true,
+        created_at: new Date().toISOString(),
+        deleted_at: null
+      };
+      state.transactions.push(tx);
+      saveState();
+      postToSheets({ action: 'add_transaction', payload: mapTxToSheetPayload(tx) });
+      closeModal();
+      showToast('Lançamento salvo!');
+      render();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      ui.currentMonth = state.app_settings?.default_month || '2026-12';
+      render();
+      syncFromSheets(false);
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+    });
+  </script>
+</body>
+</html>
